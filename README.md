@@ -1,0 +1,66 @@
+# RTrade 🤖 - Hyperliquid Grid Trading Bot
+
+A robust, resilient, and dynamic **ATR-adjusted geometric grid trading bot** specifically built for the [Hyperliquid L1](https://hyperliquid.xyz/) perpetuals exchange. 
+
+## 📖 What Does This Bot Do?
+
+Grid trading is a strategy where a bot places a series of buy and sell limit orders at predefined intervals around a set price. This bot takes it to the next level by making the grid mathematically dynamic and self-adjusting.
+
+### Key Features
+- **Dynamic Centering (SMA):** Calculates a Simple Moving Average (SMA) of the asset to define the center price of the grid, ensuring the bot always trades around the current market trend.
+- **Volatility Adjusted (ATR):** Calculates the Average True Range (ATR) to adjust the spread and width of the grid continuously. In high volatility, the grid widens; in low volatility, it tightens.
+- **Geometric Grid Distribution:** Order levels are distributed geometrically rather than arithmetically to ensure optimal spacing across percentage moves.
+- **Real-Time Crawl Logic:** Utilizes a persistent, auto-reconnecting WebSocket subscription (`userFills`) to instantly respond to order fills. When a buy order executes, it instantly places a counter sell order one grid-level up (and vice versa) to capture profit oscillations.
+- **Auto-Rebalancing:** A background monitor continuously checks for price deviations. If the market drifts past a configurable `recenter_pct` threshold, the grid cancels and transparently re-deploys a fresh grid centered around the new price dynamics.
+- **Risk Management Kill-Switch:** Deep continuous tracking of unrealized PnL and active drawdowns. If the account takes a drawdown passing the `max_drawdown_pct` threshold, the bot instantly fires a kill-switch to market-close all positions, cancel open orders, and shut down to protect remaining equity.
+
+---
+
+## 🐳 Running with Docker
+
+The easiest and most reliable way to run the bot is using Docker. A `Dockerfile` and `.dockerignore` are provided so you can spin it up quickly with all dependencies.
+
+### 1. Configure the Bot
+Before running the bot, ensure your `config.json` is properly populated. The bot reads its parameters, symbols, and leverage settings from here.
+
+If you are using an encrypted keystore file for security, make sure the file exists in the `keystore/` folder and that your `config.json` points to it properly:
+```json
+{
+    "keystore_path": "./keystore/your-keystore-file.json",
+    ...
+}
+```
+
+### 2. Build the Docker Image
+Inside the project root directory, run the following command to build the image:
+```bash
+docker build -t rtrade-bot .
+```
+
+### 3. Run the Container
+Because the bot uses an encrypted keystore, it will securely prompt you in the terminal for your keystore password when it boots. Therefore, you **must run the container in interactive mode** (`-it`).
+
+Start the container and attach your terminal:
+```bash
+docker run -it --name rtrade-running rtrade-bot
+```
+
+**Note:** If you stop the container (either by crashing or pressing `Ctrl+C`), you can start and attach to it again later by running:
+```bash
+docker start -i rtrade-running
+```
+
+### Optional: Running Detached (No interactive password prompt)
+If you decide to hardcode your raw `secret_key` directly in `config.json` instead of using the secure keystore, the bot will bypass the password prompt. You can then run the Docker container in detached mode (silently in the background):
+```bash
+docker run -d --name rtrade-running rtrade-bot
+```
+
+## 🛠 Manual Local Run
+If you prefer not to use Docker, ensure you have Python 3.11+ installed.
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python src/main.py
+```
