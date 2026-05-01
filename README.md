@@ -21,7 +21,14 @@ Grid trading is a strategy where a bot places a series of buy and sell limit ord
 The easiest and most reliable way to run the bot is using Docker. A `Dockerfile` and `.dockerignore` are provided so you can spin it up quickly with all dependencies.
 
 ### 1. Configure the Bot
-Before running the bot, ensure your `config.json` is properly populated. The bot reads its parameters, symbols, and leverage settings from here.
+Before running the bot, you must create your own configuration file. A boilerplate template is provided as `config.json.example`. 
+
+Copy the example file to get started:
+```bash
+cp config.json.example config.json
+```
+
+Now, open `config.json` and populate your specific settings. The bot reads its authentication keys, grid parameters, symbols, and leverage settings from here.
 
 If you are using an encrypted keystore file for security, make sure the file exists in the `keystore/` folder and that your `config.json` points to it properly:
 ```json
@@ -30,6 +37,29 @@ If you are using an encrypted keystore file for security, make sure the file exi
     ...
 }
 ```
+
+**Mainnet vs Testnet Toggle:**
+Safety first! Ensure you have set the `use_testnet` flag inside the `grid` configuration block to explicitly choose whether you are running on the practice testnet or the official mainnet:
+```json
+    "grid": {
+        "use_testnet": true,   // Set to false to trade on MAINNET
+        ...
+    }
+```
+
+### Configuration Parameters Explained:
+Here is what each field in the `grid` block of your `config.json` actually does:
+- `coin`: The asset ticker to trade (e.g., "BTC", "ETH").
+- `num_grids`: The total number of limit orders to place on each side of the center price.
+- `order_size`: The position size (in coins) for each individual limit order.
+- `sma_period`: The number of candles used to calculate the Simple Moving Average (which defines the grid center).
+- `atr_period`: The number of candles used to calculate the Average True Range (measures volatility).
+- `atr_multiplier`: Adjusts the total width of the grid. Higher multiplier = wider grid resistant to fast trends. Lower = tighter grid yielding more frequent fills.
+- `recenter_pct`: The percentage deviation the price can drift from the grid center before triggering a full reset and re-centering of the grid.
+- `leverage`: The isolated leverage to use for the perpetual position on Hyperliquid.
+- `max_drawdown_pct`: The kill-switch limit! If your account's open drawdown hits this percentage, the bot will market-close all positions, cancel orders, and halt to protect capital.
+- `candle_interval`: The timeframe for fetching candles (e.g., "15m", "1h") used for the SMA and ATR calculations.
+- `recenter_check_interval_sec`: How often (in seconds) the bot checks if the current price has triggered the `recenter_pct`.
 
 ### 2. Build the Docker Image
 Inside the project root directory, run the following command to build the image:

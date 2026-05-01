@@ -1,0 +1,33 @@
+{
+    "keystore_path": "./keystore/your-keystore-file.json",
+    "secret_key": "",
+    "account_address": "0xYourWalletAddressHere...",
+    "multi_sig": {
+        "authorized_users": [
+            {
+                "comment": "signer 1",
+                "secret_key": "",
+                "account_address": ""
+            },
+            {
+                "comment": "signer 2",
+                "secret_key": "",
+                "account_address": ""
+            }
+        ]
+    },
+    "grid": {
+        "coin": "BTC",
+        "num_grids": 5,
+        "order_size": 0.0002,
+        "sma_period": 20,
+        "atr_period": 14,
+        "atr_multiplier": 2.0,
+        "recenter_pct": 5.0,
+        "leverage": 3,
+        "max_drawdown_pct": 10.0,
+        "candle_interval": "15m",
+        "recenter_check_interval_sec": 300,
+        "use_testnet": true
+    }
+}
