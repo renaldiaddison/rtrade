@@ -1,0 +1,6 @@
+.vscode
+keystore
+venv
+__pycache__
+.env
+config.json
