@@ -449,6 +449,26 @@ class GridEngine:
                     f">= threshold {self.recenter_pct:.2f}%"
                 )
                 self.rebalance()
+                return
+
+            # Check for dropped orders or messy/stacked grid
+            unique_prices = set(order["price"] for order in self.active_orders.values())
+            target_orders = self.num_grids + 1
+
+            if len(self.active_orders) < target_orders:
+                logger.warning(
+                    f"⟳ AUTO-HEAL: Grid dropped orders! "
+                    f"(Active: {len(self.active_orders)} < Expected: {target_orders}). Rebalancing..."
+                )
+                self.rebalance()
+                return
+
+            if len(unique_prices) < target_orders:
+                logger.warning(
+                    f"⟳ AUTO-HEAL: Grid became clumped/messy with empty gaps! "
+                    f"(Unique prices: {len(unique_prices)} < Expected: {target_orders}). Rebalancing..."
+                )
+                self.rebalance()
 
         except Exception as e:
             logger.error(f"Error in recenter check: {e}")

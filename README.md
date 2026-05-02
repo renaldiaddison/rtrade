@@ -12,6 +12,8 @@ Grid trading is a strategy where a bot places a series of buy and sell limit ord
 - **Geometric Grid Distribution:** Order levels are distributed geometrically rather than arithmetically to ensure optimal spacing across percentage moves.
 - **Real-Time Crawl Logic:** Utilizes a persistent, auto-reconnecting WebSocket subscription (`userFills`) to instantly respond to order fills. When a buy order executes, it instantly places a counter sell order one grid-level up (and vice versa) to capture profit oscillations.
 - **Auto-Rebalancing:** A background monitor continuously checks for price deviations. If the market drifts past a configurable `recenter_pct` threshold, the grid cancels and transparently re-deploys a fresh grid centered around the new price dynamics.
+- **Auto-Heal Grid Monitor:** On every recenter check cycle, the bot verifies that the grid is healthy. If orders were dropped (e.g., margin rejection) or became clumped at the same price level leaving empty gaps, the bot automatically detects this and triggers a full rebalance to restore the perfect grid.
+- **Fill Reconciliation on Reconnect:** After every WebSocket disconnection, the bot queries the REST API for any fills that may have been missed during the brief reconnection window, ensuring no trades slip through the cracks.
 - **Risk Management Kill-Switch:** Deep continuous tracking of unrealized PnL and active drawdowns. If the account takes a drawdown passing the `max_drawdown_pct` threshold, the bot instantly fires a kill-switch to market-close all positions, cancel open orders, and shut down to protect remaining equity.
 
 ---
@@ -50,7 +52,7 @@ Safety first! Ensure you have set the `use_testnet` flag inside the `grid` confi
 ### Configuration Parameters Explained:
 Here is what each field in the `grid` block of your `config.json` actually does:
 - `coin`: The asset ticker to trade (e.g., "BTC", "ETH").
-- `num_grids`: The total number of limit orders to place on each side of the center price.
+- `num_grids`: The number of grid intervals. The bot will place `num_grids + 1` total limit orders (e.g., `5` grids = `6` orders).
 - `order_size`: The position size (in coins) for each individual limit order.
 - `sma_period`: The number of candles used to calculate the Simple Moving Average (which defines the grid center).
 - `atr_period`: The number of candles used to calculate the Average True Range (measures volatility).
