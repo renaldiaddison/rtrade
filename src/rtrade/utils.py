@@ -141,7 +141,9 @@ def get_secret_key(config):
             raise ValueError(f"Keystore path is not a file: {keystore_path}")
         with open(keystore_path) as f:
             keystore = json.load(f)
-        password = getpass.getpass("Enter keystore password: ")
+        password = os.environ.get("KEYSTORE_PASSWORD")
+        if not password:
+            password = getpass.getpass("Enter keystore password: ")
         secret_key = eth_account.Account.decrypt(keystore, password)
     return secret_key
 
