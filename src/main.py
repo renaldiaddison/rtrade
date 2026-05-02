@@ -11,10 +11,18 @@ import sys
 import logging
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+# Load environment variables from .env file FIRST
+load_dotenv()
+
 import rtrade.utils as utils
 from rtrade.engine import GridEngine
 
 from hyperliquid.utils import constants
+
+
+APP_VERSION = "0.0.1"
 
 
 # ─── Logging ─────────────────────────────────────────────────────────
@@ -48,9 +56,11 @@ def main():
     setup_logging()
     logger = logging.getLogger("main")
 
-    logger.info("╔═══════════════════════════════════════════════════════╗")
-    logger.info("║    Resilient Dynamic Grid Trading Bot — Hyperliquid   ║")
-    logger.info("╚═══════════════════════════════════════════════════════╝")
+    version_str = f"v{APP_VERSION}"
+    logger.info("╔" + "═" * 54 + "╗")
+    logger.info("║   Resilient Dynamic Grid Trading Bot — Hyperliquid   ║")
+    logger.info("║" + version_str.center(54) + "║")
+    logger.info("╚" + "═" * 54 + "╝")
 
     # Load grid config
     grid_config = load_grid_config()

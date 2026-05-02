@@ -433,7 +433,6 @@ class GridEngine:
 
             if current_price <= 0 or self.grid_center <= 0:
                 logger.warning("Invalid price data, skipping recenter check.")
-                self._schedule_recenter()
                 return
 
             deviation_pct = abs(current_price - self.grid_center) / self.grid_center * 100
@@ -450,6 +449,24 @@ class GridEngine:
                 )
                 self.rebalance()
                 return
+
+            # Sync internal state with actual exchange open orders
+            open_orders = self.info.open_orders(self.address)
+            synced_orders = {}
+            for order in open_orders:
+                if order.get("coin") == self.coin:
+                    oid = order["oid"]
+                    synced_orders[oid] = {
+                        "price": float(order["limitPx"]),
+                        "side": "buy" if order["side"] == "B" else "sell",
+                    }
+
+            if len(synced_orders) != len(self.active_orders):
+                logger.info(
+                    f"Synced active orders from API: "
+                    f"{len(self.active_orders)} (local) → {len(synced_orders)} (exchange)"
+                )
+            self.active_orders = synced_orders
 
             # Check for dropped orders or messy/stacked grid
             unique_prices = set(order["price"] for order in self.active_orders.values())
@@ -480,9 +497,9 @@ class GridEngine:
 
         except Exception as e:
             logger.error(f"Error in recenter check: {e}")
-
-        # Schedule next check
-        self._schedule_recenter()
+        finally:
+            # Schedule next check
+            self._schedule_recenter()
 
     def rebalance(self):
         """Cancel all orders, recompute indicators, and redeploy the grid."""
