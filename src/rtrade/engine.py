@@ -463,6 +463,14 @@ class GridEngine:
                 self.rebalance()
                 return
 
+            if len(self.active_orders) > target_orders:
+                logger.warning(
+                    f"⟳ AUTO-HEAL: Grid has excess stacked orders! "
+                    f"(Active: {len(self.active_orders)} > Expected: {target_orders}). Rebalancing..."
+                )
+                self.rebalance()
+                return
+
             if len(unique_prices) < target_orders:
                 logger.warning(
                     f"⟳ AUTO-HEAL: Grid became clumped/messy with empty gaps! "
