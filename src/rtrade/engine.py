@@ -218,12 +218,29 @@ class GridEngine:
         Callback for WebSocket userFills events.
         Implements the "crawl" logic: when a buy fills, place a sell at the
         next grid level up (and vice-versa).
+
+        The SDK passes the full ws_msg: {"channel": "userFills", "data": {...}}
+        The "data" field contains {"user": "0x...", "fills": [...], "isSnapshot": bool}
         """
         with self._lock:
             try:
-                fills = fill_data.get("data", fill_data)
-                if isinstance(fills, dict):
-                    fills = [fills]
+                logger.debug(f"Raw WS fill_data: {json.dumps(fill_data, default=str)}")
+
+                data = fill_data.get("data", fill_data)
+
+                # Skip snapshot messages sent on initial subscribe / reconnect
+                if isinstance(data, dict) and data.get("isSnapshot", False):
+                    logger.info("Received fill snapshot (initial/reconnect), skipping.")
+                    return
+
+                # Extract the fills list from the nested structure
+                if isinstance(data, dict):
+                    fills = data.get("fills", [data])
+                elif isinstance(data, list):
+                    fills = data
+                else:
+                    logger.warning(f"Unexpected fill data type: {type(data)}")
+                    return
 
                 for fill in fills:
                     if not isinstance(fill, dict):
@@ -274,7 +291,7 @@ class GridEngine:
                             )
 
             except Exception as e:
-                logger.error(f"Error processing fill: {e}")
+                logger.error(f"Error processing fill: {e}", exc_info=True)
 
     def reconcile_fills(self):
         """
