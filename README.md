@@ -81,7 +81,21 @@ docker start -i rtrade-running
 ```
 
 ### Optional: Running Detached (No interactive password prompt)
-If you decide to hardcode your raw `secret_key` directly in `config.json` instead of using the secure keystore, the bot will bypass the password prompt. You can then run the Docker container in detached mode (silently in the background):
+If you want to run the bot silently in the background without needing to attach a terminal to enter your password, you have two options:
+
+**Option A: Use an Environment File (Recommended)**
+1. Create a `.env` file in the root directory. This file is ignored by git and docker, keeping your password safe locally.
+2. Add your password to the file:
+   ```env
+   KEYSTORE_PASSWORD=your_actual_password_here
+   ```
+3. Run the container in detached mode (`-d`) passing the environment file:
+   ```bash
+   docker run -d --name rtrade-running --env-file .env rtrade-bot
+   ```
+
+**Option B: Hardcode Secret Key**
+If you decide to hardcode your raw `secret_key` directly in `config.json` instead of using the secure keystore, the bot will bypass the password prompt. You can then run the Docker container in detached mode:
 ```bash
 docker run -d --name rtrade-running rtrade-bot
 ```
