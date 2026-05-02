@@ -70,6 +70,8 @@ class GridEngine:
         self.running = False
         self._recenter_timer = None
         self._lock = threading.Lock()
+        self._last_fill_time_ms = int(time.time() * 1000)  # Track for reconciliation
+        self._processed_fill_hashes = set()  # Avoid double-processing fills
 
         # Asset precision
         self.precision = None
@@ -233,6 +235,18 @@ class GridEngine:
                     fill_px = float(fill.get("px", 0))
                     fill_sz = float(fill.get("sz", 0))
                     oid = fill.get("oid")
+                    fill_hash = fill.get("hash", "")
+
+                    # Skip already-processed fills (from reconciliation)
+                    if fill_hash and fill_hash in self._processed_fill_hashes:
+                        continue
+                    if fill_hash:
+                        self._processed_fill_hashes.add(fill_hash)
+
+                    # Update last fill timestamp for reconciliation window
+                    fill_time = fill.get("time", 0)
+                    if fill_time:
+                        self._last_fill_time_ms = max(self._last_fill_time_ms, fill_time + 1)
 
                     logger.info(
                         f"▶ FILL: {fill_side} {fill_sz} {self.coin} @ {fill_px} "
@@ -261,6 +275,78 @@ class GridEngine:
 
             except Exception as e:
                 logger.error(f"Error processing fill: {e}")
+
+    def reconcile_fills(self):
+        """
+        Query the REST API for fills that may have been missed during
+        WebSocket disconnection. Called automatically after reconnection.
+        """
+        with self._lock:
+            try:
+                logger.info("Reconciling missed fills via REST API...")
+                recent_fills = self.info.user_fills_by_time(
+                    self.address,
+                    start_time=self._last_fill_time_ms,
+                )
+
+                if not recent_fills:
+                    logger.info("No missed fills found during reconnect window.")
+                    return
+
+                missed = 0
+                for fill in recent_fills:
+                    if not isinstance(fill, dict):
+                        continue
+                    if fill.get("coin") != self.coin:
+                        continue
+
+                    fill_hash = fill.get("hash", "")
+                    if fill_hash in self._processed_fill_hashes:
+                        continue
+
+                    oid = fill.get("oid")
+                    fill_side = fill.get("side", "").upper()
+                    fill_px = float(fill.get("px", 0))
+                    fill_sz = float(fill.get("sz", 0))
+                    fill_time = fill.get("time", 0)
+
+                    logger.info(
+                        f"▶ RECONCILED FILL: {fill_side} {fill_sz} {self.coin} "
+                        f"@ {fill_px} (oid={oid}, hash={fill_hash})"
+                    )
+
+                    self._processed_fill_hashes.add(fill_hash)
+                    self._last_fill_time_ms = max(self._last_fill_time_ms, fill_time + 1)
+
+                    # Remove from active tracking
+                    if oid in self.active_orders:
+                        del self.active_orders[oid]
+
+                    # Place counter-order (crawl logic)
+                    if fill_side in ("B", "BUY"):
+                        next_level = self._find_next_level_above(fill_px)
+                        if next_level:
+                            self._place_counter_order(is_buy=False, price=next_level)
+                    elif fill_side in ("A", "SELL"):
+                        next_level = self._find_next_level_below(fill_px)
+                        if next_level:
+                            self._place_counter_order(is_buy=True, price=next_level)
+                    missed += 1
+
+                if missed:
+                    logger.info(f"Reconciled {missed} missed fill(s).")
+                else:
+                    logger.info("All recent fills were already processed.")
+
+            except Exception as e:
+                logger.error(f"Error reconciling fills: {e}")
+
+    def on_reconnect(self):
+        """Called by the WebSocket manager after a successful reconnect."""
+        logger.info("WebSocket reconnected — running fill reconciliation...")
+        # Run reconciliation in a separate thread to avoid blocking the WS thread
+        t = threading.Thread(target=self.reconcile_fills, daemon=True)
+        t.start()
 
     def _find_next_level_above(self, price: float):
         """Find the nearest grid level above the given price."""
@@ -402,6 +488,11 @@ class GridEngine:
             {"type": "userFills", "user": self.address},
             self.on_fill,
         )
+
+        # Register reconnect callback for fill reconciliation
+        if hasattr(self.info, "_reconnect_callbacks"):
+            self.info._reconnect_callbacks.append(self.on_reconnect)
+            logger.info("Registered fill reconciliation on WebSocket reconnect")
 
         # Start periodic recenter checks
         self._schedule_recenter()

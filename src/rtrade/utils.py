@@ -54,6 +54,7 @@ def _start_websocket(info):
     """
     Manually initialize the WebSocket manager on the Info instance
     with proper SSL certificate handling for macOS, AND auto-reconnect.
+    Supports on_reconnect callbacks via info._reconnect_callbacks list.
     """
     from hyperliquid.websocket_manager import WebsocketManager
     import time
@@ -61,6 +62,9 @@ def _start_websocket(info):
     import websocket
 
     ws_manager = WebsocketManager(info.base_url)
+
+    # Allow external code (e.g. GridEngine) to register reconnect callbacks
+    info._reconnect_callbacks = []
 
     # Track originally requested subscriptions so we can resend them on reconnect
     ws_manager._saved_subs = []
@@ -90,6 +94,12 @@ def _start_websocket(info):
                     for sub in ws_manager._saved_subs:
                         logger.info(f"Resubscribing to: {sub.get('type')}")
                         ws_manager.ws.send(json.dumps({"method": "subscribe", "subscription": sub}))
+                    # Fire reconnect callbacks (e.g. fill reconciliation)
+                    for cb in info._reconnect_callbacks:
+                        try:
+                            cb()
+                        except Exception as e:
+                            logger.error(f"Reconnect callback error: {e}")
                         
                 ws_manager.ws = websocket.WebSocketApp(
                     ws_url, 
