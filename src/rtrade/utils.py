@@ -81,7 +81,7 @@ def _start_websocket(info):
                 time.sleep(5)
                 
                 # Recreate WebSocketApp
-                ws_url = "ws" + ws_manager.base_url[len("http") :] + "/ws"
+                ws_url = "ws" + info.base_url[len("http") :] + "/ws"
                 
                 def on_reconnect_open(_ws):
                     logger.info("Persistent WebSocket reconnected!")
@@ -123,7 +123,8 @@ def get_secret_key(config):
         keystore_path = config["keystore_path"]
         keystore_path = os.path.expanduser(keystore_path)
         if not os.path.isabs(keystore_path):
-            keystore_path = os.path.join(os.path.dirname(__file__), keystore_path)
+            root_dir = Path(__file__).parent.parent.parent
+            keystore_path = os.path.join(root_dir, keystore_path)
         if not os.path.exists(keystore_path):
             raise FileNotFoundError(f"Keystore file not found: {keystore_path}")
         if not os.path.isfile(keystore_path):
