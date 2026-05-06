@@ -23,7 +23,7 @@ keystore_data = Account.encrypt(private_key, password)
 
 # 4. Save to your MacBook home path
 script_dir = Path(__file__).parent
-root_dir = script_dir.parent
+root_dir = script_dir.parent.parent
 file_name = os.path.join(root_dir, "keystore", f"{uuid.uuid4()}.json")
 os.makedirs(os.path.dirname(file_name), exist_ok=True)
 
