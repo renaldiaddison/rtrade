@@ -16,9 +16,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Copy only the requirements first, to leverage Docker run caching
 COPY requirements.txt .
+COPY constraints.txt .
 
 # Install Python dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
 # Copy the rest of the application
 COPY . .

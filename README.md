@@ -107,6 +107,6 @@ If you prefer not to use Docker, ensure you have Python 3.11+ installed.
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -c constraints.txt
 python src/main.py
 ```
